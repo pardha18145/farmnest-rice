@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FarmNest</title>
+<meta name="description" content="FarmNest rice survey for Aspen Classic Apartments">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fffaf0;color:#17351f}
+.page{max-width:560px;margin:0 auto;padding:0 16px 28px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:16px 0 6px}
+.logo{font-size:24px;font-weight:900;color:#14532d}
+.logo span{color:#d97706}
+.pill{display:flex;background:#fff;border:1px solid #bbd8bb;border-radius:999px;padding:3px;gap:2px}
+.pill button{border:0;background:transparent;border-radius:999px;padding:7px 10px;font:inherit;font-size:13px;font-weight:800;color:#14532d;cursor:pointer}
+.pill button.active{background:#15803d;color:#fff}
+.place{font-size:12px;font-weight:900;color:#b45309;letter-spacing:.04em;margin-top:10px}
+h1{font-size:26px;line-height:1.25;margin:7px 0;color:#14532d}
+p{margin:0 0 14px;font-size:15px;line-height:1.5;color:#5b6b60}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.card{padding:0;overflow:hidden;background:#fff;border:2px solid #e2eadf;border-radius:16px;cursor:pointer;font:inherit;color:#17351f;text-align:center}
+.card.selected{border-color:#15803d;box-shadow:0 0 0 3px #bbf7d0}
+.card img{width:100%;height:200px;object-fit:cover;object-position:center;background:#fff;display:block}
+.card b{display:block;padding:9px 6px 3px;font-size:15px;background:#f4fbf1}
+.card .count{display:block;padding:0 6px 10px;font-size:12px;font-weight:800;color:#b45309;background:#f4fbf1;min-height:16px}
+.other{width:100%;margin-top:11px;padding:13px;border:2px dashed #a7c4a0;border-radius:14px;background:#fff;font:inherit;font-weight:900;color:#14532d;cursor:pointer}
+.other.selected{border-style:solid;border-color:#15803d;background:#dcfce7}
+.cta{width:100%;margin-top:13px;border:0;border-radius:999px;background:#15803d;color:#fff;padding:15px;font:inherit;font-size:16px;font-weight:900;cursor:pointer}
+.cta:disabled{opacity:.45}
+.done{background:#dcfce7;color:#14532d;text-align:center;font-weight:900;border-radius:13px;padding:12px;margin-top:13px}
+.note{text-align:center;font-size:12px;color:#718074;margin-top:11px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div class="logo">Farm<span>Nest</span></div>
+    <div class="pill" id="pill">
+      <button data-lang="te">తెలుగు</button>
+      <button data-lang="en">English</button>
+      <button data-lang="hi">हिंदी</button>
+    </div>
+  </div>
+  <div class="place">ASPEN CLASSIC APARTMENTS</div>
+  <h1 id="q"></h1>
+  <p id="sub"></p>
+  <div class="grid" id="cards"></div>
+  <button class="other" id="other"></button>
+  <button class="cta" id="vote" disabled></button>
+  <div id="result"></div>
+  <div class="note" id="note"></div>
+</div>
+<script>
+// Central config — rename / move domain touches only this block.
+const CONFIG = {
+  appName: "FarmNest",
+  supabaseUrl: "https://mohyqghhnaujjgsjkmtg.supabase.co",
+  supabaseAnonKey: "sb_publishable_Eoo1hGa182G6h_d6CEuMIg_BeiU4s4-",
+  apartment: "aspen-classic"
+};
+const IMG = CONFIG.supabaseUrl + "/storage/v1/object/public/farm-photos/rice-bags/";
+const items = [
+  {id:"bptsona", name:"BPT Sona"},
+  {id:"samba", name:"BPT Samba"},
+  {id:"hmt", name:"HMT"},
+  {id:"rnr", name:"RNR"},
+  {id:"knm", name:"KNM"},
+  {id:"jsr", name:"Jai Sriram"},
+  {id:"rgl", name:"RGL"},
+  {id:"common", name:"Common / MTU"}
+];
+const T = {
+  te:{q:"మీ ఇంట్లో ఏ బియ్యం బ్యాగ్ వాడుతున్నారు?",sub:"బ్యాగ్ ఫోటో చూసి ఒకటి ఎంచుకోండి. ఇది సర్వే మాత్రమే, ఇప్పుడు ఆర్డర్ లేదు, డబ్బులు కట్టక్కర్లేదు.",other:"వేరే బ్యాగ్ వాడుతున్నాము",vote:"ఓటు వేయండి",done:"ఓటు నమోదైంది",thanks:"ధన్యవాదాలు!",families:"కుటుంబాలు",note:"15 కుటుంబాలు ఆసక్తి చూపితే, ధరలు తెచ్చి చెబుతాము.",error:"ఓటు నమోదు కాలేదు. మళ్లీ ప్రయత్నించండి."},
+  en:{q:"Which rice bag does your family use?",sub:"Look at the bag photo and choose one. This is only a survey — no order and no payment now.",other:"We use a different bag",vote:"Vote",done:"Vote recorded",thanks:"Thank you!",families:"families",note:"If 15 families show interest, we will bring supplier prices and tell you.",error:"Your vote was not recorded. Please try again."},
+  hi:{q:"आपके घर में कौन-सा चावल का बैग इस्तेमाल होता है?",sub:"बैग की फोटो देखकर एक चुनें। यह सिर्फ एक सर्वे है — अभी कोई ऑर्डर या भुगतान नहीं।",other:"हम दूसरा बैग इस्तेमाल करते हैं",vote:"वोट करें",done:"वोट दर्ज हो गया",thanks:"धन्यवाद!",families:"परिवार",note:"अगर 15 परिवार रुचि दिखाते हैं, तो हम सप्लायर के दाम लाकर बताएंगे।",error:"आपका वोट दर्ज नहीं हुआ। फिर से कोशिश करें।"}
+};
+let lang = localStorage.getItem("farmnest-rice-lang") || "te";
+let selected = "";
+let votedFor = localStorage.getItem("farmnest-rice-vote") || "";
+let counts = {};
+const headers = {apikey: CONFIG.supabaseAnonKey, Authorization: "Bearer " + CONFIG.supabaseAnonKey};
+
+async function loadCounts(){
+  try{
+    const r = await fetch(CONFIG.supabaseUrl + "/rest/v1/rice_votes?select=rice_id&apartment=eq." + CONFIG.apartment, {headers});
+    if(!r.ok) return;
+    const rows = await r.json();
+    counts = {};
+    rows.forEach(x => counts[x.rice_id] = (counts[x.rice_id] || 0) + 1);
+  }catch(e){}
+  render();
+}
+async function submitVote(){
+  const btn = document.getElementById("vote");
+  btn.disabled = true;
+  try{
+    const r = await fetch(CONFIG.supabaseUrl + "/rest/v1/rice_votes", {
+      method:"POST",
+      headers:{...headers, "Content-Type":"application/json", Prefer:"return=minimal"},
+      body: JSON.stringify({apartment: CONFIG.apartment, rice_id: selected})
+    });
+    if(!r.ok) throw new Error("insert failed");
+    votedFor = selected;
+    localStorage.setItem("farmnest-rice-vote", votedFor);
+    await loadCounts();
+  }catch(e){
+    document.getElementById("result").innerHTML = '<div class="done">' + T[lang].error + '</div>';
+    btn.disabled = false;
+  }
+}
+function render(){
+  const t = T[lang] || T.te;
+  document.documentElement.lang = lang;
+  document.querySelectorAll("#pill button").forEach(b=>{
+    b.classList.toggle("active", b.dataset.lang === lang);
+    b.onclick = ()=>{ lang = b.dataset.lang; localStorage.setItem("farmnest-rice-lang", lang); render(); };
+  });
+  document.getElementById("q").textContent = t.q;
+  document.getElementById("sub").textContent = t.sub;
+  document.getElementById("note").textContent = t.note;
+  const showCounts = !!votedFor;
+  document.getElementById("cards").innerHTML = items.map(x =>
+    '<button class="card ' + (selected===x.id || votedFor===x.id ? "selected" : "") + '" data-id="' + x.id + '">' +
+    '<img src="' + IMG + x.id + '.jpg" alt="' + x.name + ' rice bag" loading="lazy">' +
+    '<b>' + x.name + '</b>' +
+    '<span class="count">' + (showCounts && counts[x.id] ? counts[x.id] + " " + t.families : "") + '</span></button>'
+  ).join("");
+  document.querySelectorAll("[data-id]").forEach(b=> b.onclick = ()=>{ if(!votedFor){ selected = b.dataset.id; render(); }});
+  const o = document.getElementById("other");
+  o.textContent = t.other + (showCounts && counts.other ? " · " + counts.other + " " + t.families : "");
+  o.classList.toggle("selected", selected==="other" || votedFor==="other");
+  o.onclick = ()=>{ if(!votedFor){ selected = "other"; render(); }};
+  const v = document.getElementById("vote");
+  v.disabled = !selected || !!votedFor;
+  v.textContent = votedFor ? t.done : t.vote;
+  v.onclick = submitVote;
+  document.getElementById("result").innerHTML = votedFor ? '<div class="done">' + t.thanks + '</div>' : "";
+}
+render();
+loadCounts();
+</script>
+</body>
+</html>
