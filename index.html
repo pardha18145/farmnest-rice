@@ -176,7 +176,7 @@ function render(){
   const o = document.getElementById("other");
   o.textContent = t.other + (showCounts && counts.other ? " · " + counts.other + " " + t.families : "");
   o.classList.toggle("selected", selected==="other" || votedFor==="other");
-  o.onclick = ()=>{ if(!votedFor){ selected = "other"; render(); }};
+  o.onclick = ()=>{ if(!votedFor){ selected = "other"; render(); submitVote(); }};
   const v = document.getElementById("vote");
   v.disabled = !selected || !!votedFor;
   v.style.display = "none";
